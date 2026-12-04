@@ -266,6 +266,14 @@ class Command(BaseCommand):
         models.PurchaseOrder.objects.create(id='PO-7001', supplier=suppliers['S01'], date=add_days(-6), items=[{'medicineId': 'M02', 'qty': 500, 'rate': 6.1}], status='Ordered')
         models.PurchaseOrder.objects.create(id='PO-7000', supplier=suppliers['S02'], date=add_days(-15), items=[{'medicineId': 'M03', 'qty': 1500, 'rate': 2.3}], status='Received')
 
+        models.StockAdjustment.objects.create(
+            medicine_id='M01', batch='PCM2507', delta=-10, reason='Physical count correction', at=add_days(-2), by='Fathima Begum',
+        )
+        models.PharmacySale.objects.create(
+            id='PH-4001', patient='Ravi Kumar', prescription_id='', date=add_days(-1),
+            lines=[{'medicineId': 'M01', 'name': 'Paracetamol 500 mg', 'batch': 'PCM2507', 'expiry': add_days(400), 'qty': 10, 'mrp': 2.0, 'gst': 12}],
+        )
+
         models.Prescription.objects.create(
             id='RX9001', patient=patients['HMS-2026-000101'], patient_name='Ravi Kumar', doctor='Dr. Suresh Babu', date=add_days(-1),
             items=[{'medicineId': 'M04', 'name': 'Atorvastatin 10 mg', 'dose': '0-0-1', 'days': 30, 'qty': 30}, {'medicineId': 'M03', 'name': 'Metformin 500 mg', 'dose': '1-0-1', 'days': 30, 'qty': 60}],
