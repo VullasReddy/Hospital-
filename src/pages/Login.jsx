@@ -62,15 +62,22 @@ export default function Login() {
             <h2 className="text-2xl font-semibold text-stone-900">Welcome back <span aria-hidden>👋</span></h2>
             <p className="mt-1 text-sm text-stone-500">Sign in to MedCare Hospital Management System</p>
 
-            {!api && <div className="mt-4 flex gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-800"><Icon name="bolt" size={16} className="mt-0.5 shrink-0" /><span><b>Demo mode.</b> No backend is connected, so choose a role and sign in to explore with sample data. Any username and password are accepted.</span></div>}
+            {!api ? (
+              <div className="mt-4 flex gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-800"><Icon name="bolt" size={16} className="mt-0.5 shrink-0" /><span><b>Demo mode.</b> No backend is connected, so choose a role and sign in to explore with sample data. Any username and password are accepted.</span></div>
+            ) : (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-xs text-emerald-900">
+                <div className="flex items-center gap-2"><Icon name="bolt" size={16} className="shrink-0 text-emerald-700" /><span><b>PostgreSQL + Django API connected.</b> Sign in with your account or fill a seeded role account.</span></div>
+                <button type="button" className="rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-800" onClick={() => { setU(role); setP('MedCare@2026'); setErr('') }}>Use {SHORT[role] || ROLES[role]}</button>
+              </div>
+            )}
 
             <form onSubmit={submit} className="mt-5 space-y-4" noValidate>
               <fieldset>
-                <legend className="label">{api ? 'Sign in as' : 'Choose a role'}</legend>
+                <legend className="label">{api ? 'Role (or quick-fill seeded user)' : 'Choose a role'}</legend>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {Object.entries(ROLES).map(([k, v]) => (
                     <label key={k} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-xs transition focus-within:ring-2 focus-within:ring-brand-400 ${role === k ? 'border-brand-400 bg-gradient-to-b from-brand-50 to-brand-100 font-semibold text-brand-900 shadow-sm' : 'border-brand-100 bg-white/70 text-stone-600 hover:bg-white'}`}>
-                      <input type="radio" name="role" value={k} checked={role === k} onChange={() => setRole(k)} className="sr-only" />
+                      <input type="radio" name="role" value={k} checked={role === k} onChange={() => { setRole(k); if (api && (!username || Object.keys(ROLES).includes(username))) setU(k) }} className="sr-only" />
                       <Icon name={ROLE_ICONS[k]} size={16} className={role === k ? 'text-brand-700' : 'text-stone-400'} /><span className="truncate">{SHORT[k] || v}</span>
                     </label>
                   ))}

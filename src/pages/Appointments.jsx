@@ -62,7 +62,7 @@ export function AppointmentActions({ a }) {
 
 export function QueueBoard({ doctorId }) {
   const { db, doctors, actions, TODAY } = useStore(); const [apiQ, setApiQ] = useState(null)
-  useEffect(() => { withFallback(() => appointmentApi.queue(doctorId), null).then((r) => setApiQ(r.source === 'api' ? r.data : null)) }, [doctorId])
+  useEffect(() => { withFallback(() => appointmentApi.queue(doctorId), null).then((r) => setApiQ(r.source === 'api' ? r.data : null)) }, [doctorId, db.appointments])
   const d = doctors.find((x) => x.id === doctorId)
   const q = (apiQ || db.appointments.filter((a) => a.doctorId === doctorId && a.date === TODAY && a.status !== 'Cancelled')).sort((a, b) => a.token.localeCompare(b.token))
   const current = q.find((a) => a.status === 'In consultation'); const next = q.find((a) => ['Waiting', 'Booked'].includes(a.status))

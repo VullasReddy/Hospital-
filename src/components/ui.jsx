@@ -125,7 +125,8 @@ export function Toasts() {
   return <div aria-live="polite" className="no-print fixed bottom-4 right-4 z-[60] flex flex-col gap-2">{toasts.map((t) => <div key={t.id} className={`rounded-lg px-4 py-2.5 text-sm text-white shadow-lg ${t.type === 'error' ? 'bg-red-600' : 'bg-emerald-600'}`}>{t.msg}</div>)}</div>
 }
 
-export const DemoNote = ({ children = 'Sample data for demonstration only — not real patient information.' }) => <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">⚠ {children}</div>
+import { isApiConfigured } from '../api/client'
+export const DemoNote = ({ children = 'Sample data for demonstration only — not real patient information.' }) => (isApiConfigured() ? null : <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">⚠ {children}</div>)
 
 export function useForm(initial, validate) {
   const [values, setValues] = useState(initial); const [errors, setErrors] = useState({})

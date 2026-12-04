@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate, Navigate, useLocation } from 'react-router-dom'
 import { useStore } from '../store/store'
 import { NAV, canAccess, homeFor } from '../routes/nav'
-import { Toasts } from '../components/ui'
+import { Toasts, Loading } from '../components/ui'
 import Icon from '../components/Icon'
 import { isApiConfigured } from '../api/client'
 
 const initials = (n) => n.replace('Dr. ', '').split(' ').map((x) => x[0]).slice(0, 2).join('')
 
 export default function AppLayout() {
-  const { user, logout, ROLES, db } = useStore(); const nav = useNavigate(); const loc = useLocation()
+  const { user, logout, ROLES, db, ready } = useStore(); const nav = useNavigate(); const loc = useLocation()
   const [open, setOpen] = useState(false); const [q, setQ] = useState(''); const [menu, setMenu] = useState(false); const searchRef = useRef(null)
   useEffect(() => { const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchRef.current?.focus() } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [])
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
@@ -75,7 +75,7 @@ export default function AppLayout() {
             </div>
           </div>
         </header>
-        <main id="main" className="mx-auto max-w-[1440px] px-4 pb-8 sm:px-6"><Outlet /></main>
+        <main id="main" className="mx-auto max-w-[1440px] px-4 pb-8 sm:px-6">{ready ? <Outlet /> : <Loading text="Loading hospital database…" />}</main>
       </div>
       <Toasts />
     </div>

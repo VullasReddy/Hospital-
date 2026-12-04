@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { useStore } from '../store/store'
 import { PageHeader, Card, Badge, Select, Input, Field, Table, Tabs, DemoNote, downloadCsv, inr, Empty } from '../components/ui'
@@ -45,13 +45,14 @@ export function Notifications() {
 }
 
 export function Settings() {
-  const { db, hospitalProfile, departments, services, ROLES, toast } = useStore(); const [tab, setTab] = useState('Hospital profile'); const [hp, setHp] = useState(hospitalProfile); const [q, setQ] = useState('')
+  const { db, hospitalProfile, departments, services, ROLES, toast, actions } = useStore(); const [tab, setTab] = useState('Hospital profile'); const [hp, setHp] = useState(hospitalProfile); const [q, setQ] = useState('')
+  useEffect(() => { setHp(hospitalProfile) }, [hospitalProfile])
   const logs = db.auditLogs.filter((l) => !q || `${l.user} ${l.entity} ${l.action}`.toLowerCase().includes(q.toLowerCase()))
   return (
     <>
       <PageHeader title="Settings & Audit" subtitle="Hospital profile, masters, roles and audit log" />
       <Tabs tabs={['Hospital profile', 'Departments', 'Tax settings', 'Roles & access', 'Templates', 'Audit log']} value={tab} onChange={setTab} />
-      {tab === 'Hospital profile' && <Card><form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); toast('Profile saved locally (demo) — needs settings API to persist') }}>{[['name', 'Hospital name'], ['address', 'Address'], ['phone', 'Phone'], ['email', 'Email'], ['gstin', 'GSTIN']].map(([k, l]) => <Field key={k} label={l}><Input value={hp[k]} onChange={(e) => setHp({ ...hp, [k]: e.target.value })} /></Field>)}<div className="sm:col-span-2"><button className="btn-primary">Save</button></div></form></Card>}
+      {tab === 'Hospital profile' && <Card><form className="grid gap-3 sm:grid-cols-2" onSubmit={async (e) => { e.preventDefault(); try { await actions.updateHospitalProfile(hp); toast('Hospital profile saved') } catch (err) { toast(err.message || 'Could not save profile', 'error') } }}>{[['name', 'Hospital name'], ['address', 'Address'], ['phone', 'Phone'], ['email', 'Email'], ['gstin', 'GSTIN']].map(([k, l]) => <Field key={k} label={l}><Input value={hp[k]} onChange={(e) => setHp({ ...hp, [k]: e.target.value })} /></Field>)}<div className="sm:col-span-2"><button className="btn-primary">Save</button></div></form></Card>}
       {tab === 'Departments' && <Card><ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{departments.map((d) => <li key={d} className="rounded-lg bg-brand-50 p-3 text-sm font-medium">{d}</li>)}</ul></Card>}
       {tab === 'Tax settings' && <Card><Table rowKey="code" rows={services} columns={[{ label: 'Service', key: 'name' }, { label: 'Category', key: 'category' }, { label: 'GST %', key: 'gst' }]} /><p className="mt-2 text-xs text-stone-500">Medicine GST rates are managed in the pharmacy medicine master. Confirm tax rates with your accountant; values here are samples.</p></Card>}
       {tab === 'Roles & access' && <Card><Table rowKey="0" rows={Object.entries(ROLES)} columns={[{ label: 'Role', render: (r) => r[1] }, { label: 'Key', render: (r) => <code>{r[0]}</code> }]} /><p className="mt-2 text-xs text-stone-500">Menus in this app are filtered by role for convenience only. Real permissions must be enforced by the Django API.</p></Card>}

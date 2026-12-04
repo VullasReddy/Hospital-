@@ -2,5 +2,12 @@ node_modules/
 dist/
 .env
 .env.local
+backend/.env
+__pycache__/
+*.pyc
+*.pyo
+db.sqlite3
+venv/
+.venv/
 *.log
 .DS_Store
