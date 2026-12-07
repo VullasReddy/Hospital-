@@ -50,7 +50,7 @@ export default function Lab() {
       <DemoNote />
       <Tabs tabs={['Worklist', 'New order', 'Test catalogue']} value={tab} onChange={setTab} />
       {tab === 'Worklist' && <Card actions={<Select aria-label="Status" placeholder="All statuses" options={FLOW} value={status} onChange={(e) => setStatus(e.target.value)} />} title={<span className="flex flex-wrap gap-2 text-sm font-normal">{FLOW.map((s) => <Badge key={s}>{`${s}: ${db.labOrders.filter((o) => o.status === s).length}`}</Badge>)}</span>}>
-        <Table rows={rows} columns={[
+        <Table rows={rows} empty="No lab orders found." columns={[
           { label: 'Order', key: 'id' }, { label: 'Patient', key: 'patientName' }, { label: 'Test', render: (r) => labTests.find((t) => t.code === r.test)?.name }, { label: 'Source', key: 'source' }, { label: 'Ordered by', key: 'orderedBy' },
           { label: 'Sample', render: (r) => (r.barcode ? <Barcode value={r.barcode} /> : <span className="text-xs text-stone-400">Not collected</span>) },
           { label: 'Status', render: (r) => <Badge>{r.status}</Badge> }, { label: 'Approval', render: (r) => <Badge>{r.approval}</Badge> },

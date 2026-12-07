@@ -73,7 +73,7 @@ export default function Patients() {
           <Select aria-label="Status filter" placeholder="All statuses" options={['Active', 'Admitted', 'Emergency']} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} />
           <Select aria-label="Gender filter" placeholder="All genders" options={[{ value: 'M', label: 'Male' }, { value: 'F', label: 'Female' }]} value={gender} onChange={(e) => { setGender(e.target.value); setPage(1) }} />
         </div>
-        <Table rows={pageRows} empty="No patients match your search." onRowClick={(r) => nav(`/patients/${r.id}`)} columns={[
+        <Table rows={pageRows} empty={db.patients.length ? 'No patients match your search.' : 'No patients found.'} onRowClick={(r) => nav(`/patients/${r.id}`)} columns={[
           { label: 'Patient ID', render: (r) => <Link className="font-mono text-brand-700 underline" to={`/patients/${r.id}`} onClick={(e) => e.stopPropagation()}>{r.id}</Link> },
           { label: 'Name', render: (r) => <span className="font-medium">{r.name}</span> }, { label: 'Age/Sex', render: (r) => `${r.age || '?'} / ${r.gender || '?'}` },
           { label: 'Blood', key: 'blood' }, { label: 'Phone', key: 'phone' }, { label: 'Registered', key: 'registeredOn' },

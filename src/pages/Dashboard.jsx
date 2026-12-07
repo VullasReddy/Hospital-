@@ -9,7 +9,7 @@ import { dashboardApi } from '../api/services'
 
 export function useWardOccupancy() {
   const { db, wards } = useStore()
-  return wards.map((w) => { const b = db.beds.filter((x) => x.wardId === w.id); const occ = b.filter((x) => x.status === 'Occupied').length; return { ward: w.name, total: b.length, occupied: occ, available: b.filter((x) => x.status === 'Available').length, pct: Math.round((occ / b.length) * 100) } })
+  return wards.map((w) => { const b = db.beds.filter((x) => x.wardId === w.id); const occ = b.filter((x) => x.status === 'Occupied').length; return { ward: w.name, total: b.length, occupied: occ, available: b.filter((x) => x.status === 'Available').length, pct: b.length ? Math.round((occ / b.length) * 100) : 0 } })
 }
 export function useAlerts() {
   const { db, TODAY } = useStore()
@@ -91,9 +91,22 @@ export default function Dashboard() {
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t) }, [])
   const occ = useWardOccupancy(); const alerts = useAlerts()
   const live = summary?.source === 'api' && summary.data
-  const k = live ? { ...H, ...summary.data } : H
+  const localTotals = {
+    patients: db.patients.length,
+    patientsTrend: null,
+    doctors: doctors.length,
+    doctorsTrend: null,
+    appointments: db.appointments.filter((a) => a.date === TODAY && a.status !== 'Cancelled').length,
+    appointmentsTrend: null,
+    admissions: db.admissions.filter((a) => a.status === 'Admitted').length,
+    admissionsTrend: null,
+    bedsAvailable: db.beds.filter((b) => b.status === 'Available').length,
+    bedsTotal: db.beds.length,
+    occupancy: db.beds.length ? Math.round((db.beds.filter((b) => b.status === 'Occupied').length / db.beds.length) * 100) : 0,
+  }
+  const k = live ? { ...H, ...summary.data } : localTotals
   const series = range === '7' ? overview30.slice(-7) : range === '14' ? overview30.slice(-14) : overview30
-  const occupancy = k.occupancy ?? Math.round(((k.bedsTotal - k.bedsAvailable) / k.bedsTotal) * 100)
+  const occupancy = k.occupancy ?? (k.bedsTotal ? Math.round(((k.bedsTotal - k.bedsAvailable) / k.bedsTotal) * 100) : 0)
   const upcoming = db.appointments.filter((a) => a.date === TODAY && ['Booked', 'Waiting'].includes(a.status)).sort((a, b) => a.slot.localeCompare(b.slot)).slice(0, 4)
   const h = now.getHours(); const greet = h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening'
   const first = user.name.replace('Dr. ', '').split(' ')[0]
@@ -106,7 +119,7 @@ export default function Dashboard() {
         <div className="relative z-10">
           <h1 className="text-2xl font-semibold text-stone-900 sm:text-[28px]">{greet}, {['super_admin', 'hospital_admin', 'doctor'].includes(user.role) ? 'Dr. ' : ''}{first}! <span aria-hidden>👋</span></h1>
           <p className="mt-1 text-sm text-stone-600">Welcome to MedCare Hospital Management System</p>
-          {!summary ? <p className="mt-2 text-xs text-stone-400">Loading dashboard…</p> : !live && <p className="mt-2 inline-block rounded-md bg-amber-50/80 px-2 py-0.5 text-[11px] text-amber-800">Sample data for demonstration{summary?.error ? ' · API unavailable' : ''}</p>}
+          {!summary ? <p className="mt-2 text-xs text-stone-400">Loading dashboard…</p> : !live && <p className="mt-2 inline-block rounded-md bg-amber-50/80 px-2 py-0.5 text-[11px] text-amber-800">{summary?.error ? 'Offline mode · API unavailable' : 'Local mode · No records loaded'}</p>}
         </div>
         <div className="relative z-10 flex items-center gap-3 self-start rounded-xl border border-brand-200 bg-gradient-to-b from-[#f7e6c9] to-[#efd3a6] px-4 py-2 text-sm text-brand-900 shadow-sm sm:ml-16 sm:self-center">
           <Icon name="calendar" size={20} className="text-brand-700" />
@@ -120,30 +133,30 @@ export default function Dashboard() {
         <KpiCard icon="stethoscope" label="Total Doctors" value={k.doctors} trend={k.doctorsTrend} seed={2} />
         <KpiCard icon="calendar" label="Today's Appointments" value={k.appointments} trend={k.appointmentsTrend} seed={3} />
         <KpiCard icon="bed" label="Admissions" value={k.admissions} trend={k.admissionsTrend} seed={4} />
-        <KpiCard icon="bed" label="Available Beds" value={`${k.bedsAvailable} / ${k.bedsTotal}`} bar={Math.round((k.bedsAvailable / k.bedsTotal) * 100)} seed={5} />
+        <KpiCard icon="bed" label="Available Beds" value={`${k.bedsAvailable} / ${k.bedsTotal}`} bar={k.bedsTotal ? Math.round((k.bedsAvailable / k.bedsTotal) * 100) : 0} seed={5} />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-12">
         <section className="card p-4 xl:col-span-5">
           <div className="mb-1 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 font-semibold text-stone-900"><Icon name="chart" size={18} />Overview Analytics</h2>
             <label className="sr-only" htmlFor="rng">Range</label><select id="rng" className="rounded-lg border border-brand-200 bg-white/80 px-2 py-1 text-xs" value={range} onChange={(e) => setRange(e.target.value)}><option value="7">Last 7 Days</option><option value="14">Last 14 Days</option><option value="30">Last 30 Days</option></select></div>
-          <div className="h-64"><ResponsiveContainer><AreaChart data={series} margin={{ left: -10, right: 8, top: 10 }}>
+          <div className="h-64">{series.length ? <ResponsiveContainer><AreaChart data={series} margin={{ left: -10, right: 8, top: 10 }}>
             <defs>{[['p', '#d9a560'], ['a', '#a36f35'], ['d', '#e8a483']].map(([id, c]) => <linearGradient key={id} id={`ov${id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={c} stopOpacity=".28" /><stop offset="1" stopColor={c} stopOpacity="0" /></linearGradient>)}</defs>
             <CartesianGrid vertical={false} stroke="#f1e3cc" /><XAxis dataKey="date" fontSize={11} tickLine={false} axisLine={false} interval={range === '30' ? 6 : 'preserveStartEnd'} /><YAxis fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}K` : v)} />
             <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #efd9b4', background: '#fdf3e3' }} /><Legend verticalAlign="top" height={28} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
             <Area type="monotone" dataKey="Patients" stroke="#d9a560" strokeWidth={2} fill="url(#ovp)" dot={false} />
             <Area type="monotone" dataKey="Appointments" stroke="#a36f35" strokeWidth={2} fill="url(#ova)" dot={false} />
             <Area type="monotone" dataKey="Admissions" stroke="#e8a483" strokeWidth={2} fill="url(#ovd)" dot={false} />
-          </AreaChart></ResponsiveContainer></div>
+          </AreaChart></ResponsiveContainer> : <div className="grid h-full place-items-center"><Empty text="No analytics data available." /></div>}</div>
         </section>
 
         <section className="card p-4 xl:col-span-4">
           <div className="mb-2 flex items-center justify-between"><h2 className="font-semibold text-stone-900">Department Load</h2><Link to="/reports" className="flex items-center gap-1 text-xs text-stone-600 hover:text-brand-700">View Details <Icon name="arrowRight" size={14} /></Link></div>
-          <div className="flex flex-col items-center gap-4 sm:flex-row">
+          {departmentLoad.length ? <div className="flex flex-col items-center gap-4 sm:flex-row">
             <div className="relative h-48 w-48 shrink-0"><ResponsiveContainer><PieChart><Pie data={departmentLoad} dataKey="value" innerRadius="58%" outerRadius="95%" paddingAngle={1.5} stroke="#fff" strokeWidth={2} isAnimationActive={false}>{departmentLoad.map((_, i) => <Cell key={i} fill={donutColors[i]} />)}</Pie></PieChart></ResponsiveContainer>
               <div className="absolute inset-0 grid place-items-center text-center"><div><div className="text-3xl font-semibold text-stone-900">{occupancy}%</div><div className="text-xs leading-tight text-stone-500">Overall<br />Occupancy</div></div></div></div>
             <ul className="w-full min-w-0 flex-1 space-y-2.5 text-[13px]">{departmentLoad.map((d, i) => <li key={d.name} className="flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: donutColors[i] }} /><span className="truncate" title={d.name}>{d.name.replace("General Medicine", "Gen. Medicine")}</span></span><span className="font-medium">{d.value}%</span></li>)}</ul>
-          </div>
+          </div> : <Empty text="No department load data available." />}
         </section>
 
         <section className="relative overflow-hidden rounded-2xl border border-white/70 p-5 xl:col-span-3 xl:row-span-2" style={{ background: 'linear-gradient(160deg,#fbf1e2 0%,#f6dcbc 55%,#eec39a 100%)', boxShadow: '0 10px 30px -12px rgba(122,80,37,.3)' }}>
@@ -157,12 +170,12 @@ export default function Dashboard() {
 
         <section className="card p-4 xl:col-span-4">
           <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold text-stone-900"><Icon name="bolt" size={18} />Recent Activities</h2><Link to="/settings" className="flex items-center gap-1 text-xs text-stone-600 hover:text-brand-700">View All <Icon name="arrowRight" size={14} /></Link></div>
-          <ol className="relative space-y-3 border-l border-dashed border-brand-200 pl-6">{db.auditLogs.slice(0, 4).map((l, i) => (
+          {db.auditLogs.length ? <ol className="relative space-y-3 border-l border-dashed border-brand-200 pl-6">{db.auditLogs.slice(0, 4).map((l, i) => (
             <li key={i} className="relative flex items-start justify-between gap-3">
               <span className="absolute -left-[29px] top-3 h-2 w-2 rounded-full bg-brand-400 ring-4 ring-brand-50" />
               <div className="flex items-start gap-3"><span className="icon-tile h-9 w-9 shrink-0 rounded-full"><Icon name={actIcon[l.action] || 'note'} size={16} /></span><div><div className="text-sm font-medium text-stone-800">{l.action === 'CREATE' ? 'Created' : l.action === 'APPROVE' ? 'Approved' : l.action === 'CANCEL' ? 'Cancelled' : 'Updated'} {l.entity}</div><div className="text-xs text-stone-500">by {l.user}</div></div></div>
               <span className="whitespace-nowrap text-xs text-stone-500">{ago(l.at)}</span>
-            </li>))}</ol>
+            </li>))}</ol> : <Empty text="No recent activities." />}
         </section>
 
         <section className="card p-4 xl:col-span-5">
@@ -177,13 +190,13 @@ export default function Dashboard() {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
         <Card title="Bed occupancy by ward" actions={<Link to="/ipd" className="text-xs text-stone-600 hover:text-brand-700">Bed board →</Link>}>
-          <div className="space-y-3">{occ.map((w) => <div key={w.ward}><div className="flex justify-between text-sm"><span>{w.ward}</span><span className="text-stone-500">{w.occupied}/{w.total} · {w.available} free</span></div><div className="mt-1 h-2.5 rounded-full bg-brand-100" role="progressbar" aria-valuenow={w.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${w.ward} occupancy`}><div className="h-2.5 rounded-full bg-gradient-to-r from-brand-300 to-brand-600" style={{ width: `${w.pct}%` }} /></div></div>)}</div>
+          {occ.length ? <div className="space-y-3">{occ.map((w) => <div key={w.ward}><div className="flex justify-between text-sm"><span>{w.ward}</span><span className="text-stone-500">{w.occupied}/{w.total} · {w.available} free</span></div><div className="mt-1 h-2.5 rounded-full bg-brand-100" role="progressbar" aria-valuenow={w.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${w.ward} occupancy`}><div className="h-2.5 rounded-full bg-gradient-to-r from-brand-300 to-brand-600" style={{ width: `${w.pct}%` }} /></div></div>)}</div> : <Empty text="No wards or beds available." />}
         </Card>
         <Card title={`Operational alerts (${alerts.length})`}>
-          <ul className="max-h-72 space-y-1 overflow-y-auto">{alerts.map((a, i) => <li key={i}><Link to={a.to} className="flex items-start gap-2 rounded-lg p-2 text-sm hover:bg-brand-50"><Badge>{a.type}</Badge><span>{a.text}</span></Link></li>)}</ul>
+          {alerts.length ? <ul className="max-h-72 space-y-1 overflow-y-auto">{alerts.map((a, i) => <li key={i}><Link to={a.to} className="flex items-start gap-2 rounded-lg p-2 text-sm hover:bg-brand-50"><Badge>{a.type}</Badge><span>{a.text}</span></Link></li>)}</ul> : <Empty text="No operational alerts." />}
         </Card>
         <Card title="Doctors on duty">
-          <ul className="divide-y divide-brand-100/70">{doctors.map((d) => { const n = db.appointments.filter((a) => a.date === TODAY && a.doctorId === d.id && a.status !== 'Cancelled').length; return <li key={d.id} className="flex items-center justify-between py-2 text-sm"><div><div className="font-medium">{d.name}</div><div className="text-xs text-stone-500">{d.dept}</div></div><div className="text-right"><Badge color={d.onDuty ? 'green' : 'gray'}>{d.onDuty ? 'On duty' : 'Off'}</Badge><div className="text-xs text-stone-500">{n} patients</div></div></li> })}</ul>
+          {doctors.length ? <ul className="divide-y divide-brand-100/70">{doctors.map((d) => { const n = db.appointments.filter((a) => a.date === TODAY && a.doctorId === d.id && a.status !== 'Cancelled').length; return <li key={d.id} className="flex items-center justify-between py-2 text-sm"><div><div className="font-medium">{d.name}</div><div className="text-xs text-stone-500">{d.dept}</div></div><div className="text-right"><Badge color={d.onDuty ? 'green' : 'gray'}>{d.onDuty ? 'On duty' : 'Off'}</Badge><div className="text-xs text-stone-500">{n} patients</div></div></li> })}</ul> : <Empty text="No doctors available." />}
         </Card>
       </div>
     </>

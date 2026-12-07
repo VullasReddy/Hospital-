@@ -23,12 +23,12 @@ export function PrescriptionPrint({ rx, open, onClose }) {
 
 function Consultation({ appt, patientId, onDone }) {
   const { db, doctors, medicines, labTests, icd10, actions, user, TODAY } = useStore(); const [run, busy] = useAction()
-  const p = db.patients.find((x) => x.id === (appt?.patientId || patientId)); const doc = doctors.find((d) => d.id === (appt?.doctorId || user.doctorId)) || doctors[0]
+  const p = db.patients.find((x) => x.id === (appt?.patientId || patientId)); const doc = doctors.find((d) => d.id === (appt?.doctorId || user.doctorId)) || doctors[0] || { id: '', name: 'Duty Doctor', dept: 'General Medicine', fee: 0 }
   const [vitals, setVitals] = useState({ bp: '', pulse: '', temp: '', spo2: '', weight: '' })
   const [notes, setNotes] = useState(''); const [icd, setIcd] = useState(''); const [freeDx, setFreeDx] = useState('')
   const [lines, setLines] = useState([{ ...blankLine }]); const [advice, setAdvice] = useState(''); const [labs, setLabs] = useState([])
   const [followUp, setFollowUp] = useState(''); const [fuSlot, setFuSlot] = useState(''); const [err, setErr] = useState(''); const [preview, setPreview] = useState(null)
-  const fu = useSlots(followUp ? doc.id : null, followUp)
+  const fu = useSlots(followUp && doc?.id ? doc.id : null, followUp)
   if (!p) return <Empty text="Select a patient from the queue." />
   const history = db.visits.filter((v) => v.patientId === p.id).slice(0, 4)
   const allergyHit = lines.map((l) => medicines.find((m) => m.id === l.medicineId)).filter((m) => m && p.allergies.some((a) => m.generic.toLowerCase().includes(a.toLowerCase().split(' ')[0])))

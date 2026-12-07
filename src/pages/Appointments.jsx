@@ -24,7 +24,7 @@ export function BookingForm({ fixedPatient, defaultType = 'Walk-in', onDone }) {
       {!fixedPatient && <Field label="Patient *"><Select placeholder="Select patient" required options={db.patients.map((p) => ({ value: p.id, label: `${p.name} · ${p.id}` }))} value={v.patientId} onChange={(e) => setV({ ...v, patientId: e.target.value })} /></Field>}
       {!fixedPatient && <Field label="Booking type"><Select options={['Walk-in', 'Online', 'Follow-up']} value={v.type} onChange={(e) => setV({ ...v, type: e.target.value, slot: '' })} /></Field>}
       <Field label="Department"><Select placeholder="All departments" options={departments} value={v.dept} onChange={(e) => setV({ ...v, dept: e.target.value, doctorId: '', slot: '' })} /></Field>
-      <Field label="Doctor *"><Select required placeholder="Select doctor" options={doctors.filter((d) => !v.dept || d.dept === v.dept).map((d) => ({ value: d.id, label: `${d.name} (${d.dept})` }))} value={v.doctorId} onChange={(e) => setV({ ...v, doctorId: e.target.value, slot: '' })} /></Field>
+      <Field label="Doctor *"><Select required placeholder="Select doctor" options={doctors.filter((d) => d.status !== 'Inactive' && (!v.dept || d.dept === v.dept)).map((d) => ({ value: d.id, label: `${d.name} (${d.dept})` }))} value={v.doctorId} onChange={(e) => setV({ ...v, doctorId: e.target.value, slot: '' })} /></Field>
       <Field label="Date *"><Input type="date" min={TODAY} required value={v.date} onChange={(e) => setV({ ...v, date: e.target.value, slot: '' })} /></Field>
       <fieldset className="sm:col-span-2 lg:col-span-3"><legend className="label">Available slots *</legend>
         {reason ? <p className="text-sm text-stone-500">{reason}</p> : !free.length ? <p className="text-sm text-red-600">No free slots on this date.</p> : (
@@ -62,8 +62,9 @@ export function AppointmentActions({ a }) {
 
 export function QueueBoard({ doctorId }) {
   const { db, doctors, actions, TODAY } = useStore(); const [apiQ, setApiQ] = useState(null)
-  useEffect(() => { withFallback(() => appointmentApi.queue(doctorId), null).then((r) => setApiQ(r.source === 'api' ? r.data : null)) }, [doctorId, db.appointments])
+  useEffect(() => { withFallback(() => appointmentApi.queue(doctorId), null).then((r) => setApiQ(r.source === 'api' ? r.data : null)) }, [doctorId])
   const d = doctors.find((x) => x.id === doctorId)
+  if (!d) return null
   const q = (apiQ || db.appointments.filter((a) => a.doctorId === doctorId && a.date === TODAY && a.status !== 'Cancelled')).sort((a, b) => a.token.localeCompare(b.token))
   const current = q.find((a) => a.status === 'In consultation'); const next = q.find((a) => ['Waiting', 'Booked'].includes(a.status))
   return (
@@ -89,7 +90,7 @@ export default function Appointments() {
         <Table rows={rows} empty="No appointments for these filters." columns={[{ label: 'Token', render: (r) => <b>{r.token}</b> }, { label: 'Time', key: 'slot' }, { label: 'Patient', render: (r) => <Link className="underline" to={`/patients/${r.patientId}`}>{r.patientName}</Link> }, { label: 'Doctor', key: 'doctorName' }, { label: 'Type', key: 'type' }, { label: 'Status', render: (r) => <Badge>{r.status}</Badge> }, { label: 'Notification', render: (r) => <span className="text-xs text-stone-500">{r.notify}</span> }, { label: 'Actions', render: (r) => <AppointmentActions a={r} /> }]} />
       </Card>}
       {tab === 'Book appointment' && <Card title="New appointment"><BookingForm /></Card>}
-      {tab === 'Queue display' && <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{doctors.filter((d) => !user.doctorId || d.id === user.doctorId).map((d) => <QueueBoard key={d.id} doctorId={d.id} />)}</div>}
+      {tab === 'Queue display' && (doctors.filter((d) => d.status !== 'Inactive' && (!user.doctorId || d.id === user.doctorId)).length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{doctors.filter((d) => d.status !== 'Inactive' && (!user.doctorId || d.id === user.doctorId)).map((d) => <QueueBoard key={d.id} doctorId={d.id} />)}</div> : <Card><Empty text="No active doctors available." /></Card>)}
     </>
   )
 }
